@@ -179,6 +179,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
   <div class="wrap">
     <div class="card">
       <div class="big" id="itemProduct"></div>
+      <div class="chip OPEN" id="itemSupplier" style="align-self:flex-start;font-size:.9rem"></div>
       <dl class="kv"><dt>Code</dt><dd class="mono" id="itemCode"></dd><dt>Pack</dt><dd id="itemPack"></dd><dt>Section</dt><dd id="itemSection"></dd><dt>Counted</dt><dd id="itemProgress"></dd></dl>
     </div>
     <div class="card" id="batchBox">
@@ -783,7 +784,7 @@ function renderShipList(){
 $("shipBack").onclick=()=>{curShip=null;loadShipments()};
 $("rcvSearch").oninput=()=>renderShip();
 function renderShip(){
- const S=curShip;$("shipTitle").textContent=S.shipment;$("shipSupplier").textContent=S.supplier;
+ const S=curShip;$("shipTitle").textContent=S.supplier+" · "+S.shipment;$("shipSupplier").textContent=S.supplier;
  const c=$("shipChip");c.className="chip "+S.status;c.textContent=S.status==="DONE"?"Received ✓":RCV_TXT[S.status]||S.status;
  $("shipMeta").textContent="Arrival "+S.arrival+" · "+S.done+" of "+S.lines+" counted"+(S.locked?" · "+S.locked+" waiting for supervisor":"");
  $("shipBar").style.width=Math.round(100*S.done/Math.max(1,S.lines))+"%";
@@ -810,7 +811,7 @@ $("itemBack").onclick=()=>{renderShip();show("scrRcvShip")};
 function prodBatches(p){return p.lines.filter(l=>l.batch).map(l=>l.batch)}
 function openProduct(p){
  curProd=p;rcvSel=null;KNOWN=prodBatches(p);
- $("itemTitle").textContent=p.product;$("itemProduct").textContent=p.product;$("itemCode").textContent=p.code;$("itemPack").textContent=p.pack||"—";$("itemSection").textContent=p.section;
+ $("itemTitle").textContent=curShip.supplier+" · "+p.product;$("itemSupplier").textContent="Supplier: "+curShip.supplier+" · "+curShip.shipment;$("itemProduct").textContent=p.product;$("itemCode").textContent=p.code;$("itemPack").textContent=p.pack||"—";$("itemSection").textContent=p.section;
  ["rcvImg","rcvRaw","batchState","rcvNotOnList","countState","rcvNext"].forEach(id=>$(id).hidden=true);$("rcvSt").textContent="";$("rcvTyped").value="";
  itemProgress();
  const noBatch=!KNOWN.length;$("batchBox").hidden=noBatch;
