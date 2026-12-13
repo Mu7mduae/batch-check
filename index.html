@@ -56,6 +56,12 @@ label{font-weight:500;font-size:.9rem}
 .state.ok{background:var(--ok-bg);color:var(--ok)} .state.bad{background:var(--bad-bg);color:var(--bad)} .state.warn{background:var(--warn-bg);color:var(--warn)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0} .kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500}
 .thumb{max-height:180px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+.seg{display:flex;gap:0;border:1px solid var(--accent);border-radius:12px;overflow:hidden}
+.seg button{flex:1;font:inherit;font-weight:700;border:0;padding:11px;background:transparent;color:var(--accent);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap} .tabs button{font:inherit;font-size:.85rem;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:7px 12px;background:var(--panel);color:var(--fg);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip.RECOUNT{background:var(--warn-bg);color:var(--warn)} .chip.LOCKED{background:var(--bad-bg);color:var(--bad)} .chip.APPROVED{background:var(--ok-bg);color:var(--ok)}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--fg);color:var(--bg);padding:12px 16px;border-radius:12px;font-weight:500;text-align:center}
 details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
 pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:.75rem;background:var(--bg);padding:8px;border-radius:8px;max-height:200px;overflow:auto}
@@ -91,6 +97,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
 <section id="scrList" hidden>
   <div class="top"><h1>Invoices to pick</h1><button class="back" id="btnOffice" type="button" aria-label="Office view" title="Office view">📋</button><button class="back" id="btnRefresh" type="button" aria-label="Refresh">↻</button><button class="back" id="btnSetup" type="button" aria-label="Settings">⚙</button></div>
   <div class="wrap">
+    <div class="seg" role="group" aria-label="Mode"><button type="button" id="modePick" aria-pressed="true">Picking</button><button type="button" id="modeRcv" aria-pressed="false">Receiving</button></div>
     <div class="muted" id="engine" hidden>Loading the label reader…</div>
     <input id="search" type="search" placeholder="🔍 Search invoice, customer, product or batch" autocomplete="off" aria-label="Search invoices">
     <div id="invList" class="wrap" style="padding:0"></div>
@@ -107,6 +114,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
     </div>
     <div class="state" id="offSummary" hidden></div>
     <div id="offList" class="wrap" style="padding:0"></div>
+    <div id="offRcv" class="wrap" style="padding:0"></div>
   </div>
 </section>
 
@@ -142,6 +150,58 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
     <div class="state warn" id="changeNote" hidden></div>
 
     <button class="btn" id="btnSave" type="button" disabled>Save line</button>
+  </div>
+</section>
+
+<!-- Receiving: shipments -->
+<section id="scrRcvList" hidden>
+  <div class="top"><h1>Shipments to receive</h1><button class="back" id="rcvOffice" type="button" aria-label="Office view" title="Office view">📋</button><button class="back" id="rcvRefresh" type="button" aria-label="Refresh">↻</button><button class="back" id="rcvSetup" type="button" aria-label="Settings">⚙</button></div>
+  <div class="wrap">
+    <div class="seg" role="group" aria-label="Mode"><button type="button" id="modePick2" aria-pressed="false">Picking</button><button type="button" id="modeRcv2" aria-pressed="true">Receiving</button></div>
+    <div id="shipList" class="wrap" style="padding:0"></div>
+  </div>
+</section>
+
+<!-- Receiving: one shipment -->
+<section id="scrRcvShip" hidden>
+  <div class="top"><button class="back" id="shipBack" type="button" aria-label="Back to shipments">‹</button><h1 id="shipTitle"></h1></div>
+  <div class="wrap">
+    <div class="card head"><div class="row"><span class="big" id="shipSupplier"></span><span class="chip" id="shipChip"></span></div><div class="muted" id="shipMeta"></div><div class="bar"><i id="shipBar"></i></div></div>
+    <div class="tabs" id="secTabs" role="group" aria-label="Section"></div>
+    <input id="rcvSearch" type="search" placeholder="🔍 Search product or code" autocomplete="off" aria-label="Search products">
+    <div id="prodList" class="wrap" style="padding:0"></div>
+  </div>
+</section>
+
+<!-- Receiving: one product (blind count) -->
+<section id="scrRcvItem" hidden>
+  <div class="top"><button class="back" id="itemBack" type="button" aria-label="Back to shipment">‹</button><h1 id="itemTitle"></h1></div>
+  <div class="wrap">
+    <div class="card">
+      <div class="big" id="itemProduct"></div>
+      <dl class="kv"><dt>Code</dt><dd class="mono" id="itemCode"></dd><dt>Pack</dt><dd id="itemPack"></dd><dt>Section</dt><dd id="itemSection"></dd><dt>Counted</dt><dd id="itemProgress"></dd></dl>
+    </div>
+    <div class="card" id="batchBox">
+      <span class="big">1 · Which batch?</span>
+      <span class="muted">Scan the label on the carton. The app finds the batch; you count it next.</span>
+      <button class="btn" id="rcvScan" type="button">📷 Scan label</button>
+      <img class="thumb" id="rcvImg" alt="Label photo" hidden>
+      <div class="muted" id="rcvSt"></div>
+      <div class="state" id="batchState" hidden></div>
+      <label for="rcvTyped">Can't scan? Type the full batch printed on the box</label>
+      <div class="row"><input class="mono" id="rcvTyped" type="text" autocomplete="off" autocapitalize="characters"><button class="btn" id="rcvTypedOk" type="button" style="width:auto">OK</button></div>
+      <button class="btn ghost" id="rcvNotOnList" type="button" hidden></button>
+      <details id="rcvRaw" hidden><summary>What the camera read</summary><pre></pre></details>
+    </div>
+    <div class="card" id="countBox" hidden>
+      <span class="big" id="countHead">2 · Count</span>
+      <span class="muted">Count what is in front of you and type it. The expected quantity is not shown.</span>
+      <div class="grid3" id="countInputs"></div>
+      <div class="muted" id="countTotal"></div>
+      <button class="btn" id="rcvSubmit" type="button" disabled>Submit count</button>
+    </div>
+    <div class="state" id="countState" hidden></div>
+    <button class="btn ghost" id="rcvNext" type="button" hidden>Next product ›</button>
   </div>
 </section>
 
@@ -390,7 +450,7 @@ async function readTextPaddle(img,l,region){
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const cfg={api:store.get("pk_api"),pin:store.get("pk_pin"),picker:store.get("pk_name")};
 let invoices=[],curInv=null,curLine=null;
-function show(id){["scrSetup","scrList","scrInv","scrLine","scrOffice"].forEach(s=>$(s).hidden=s!==id);window.scrollTo(0,0)}
+function show(id){["scrSetup","scrList","scrInv","scrLine","scrOffice","scrRcvList","scrRcvShip","scrRcvItem"].forEach(s=>$(s).hidden=s!==id);window.scrollTo(0,0)}
 function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 function expArr(s){const m=String(s).match(/(\d{1,2})\D+(\d{4})/);return m?[+m[1],+m[2]]:[0,0]}
 function expTxt(s){const a=expArr(s);return a[0]?MON[a[0]-1]+" "+a[1]:String(s)}
@@ -451,13 +511,14 @@ function renderList(){
 
 // ---- office view: who picked what, and what went wrong ----
 $("btnOffice").onclick=()=>{show("scrOffice");const p=store.get("pk_office");if(p)loadOffice(p);else{$("offPinBox").hidden=false;$("offList").innerHTML="";$("offSummary").hidden=true}};
-$("offBack").onclick=()=>loadInvoices();
+$("offBack").onclick=()=>store.get("pk_mode")==="rcv"?loadShipments():loadInvoices();
 $("offRefresh").onclick=()=>{const p=store.get("pk_office");if(p)loadOffice(p)};
 $("offGo").onclick=()=>{const p=$("offPin").value.trim();if(p)loadOffice(p)};
 async function loadOffice(pin){
  $("offPinBox").hidden=true;$("offList").innerHTML='<div class="muted">Loading…</div>';
- let rows;try{rows=(await api("office",null,pin)).office;store.set("pk_office",pin)}
+ let rows;try{const j=await api("office",null,pin);rows=j.office;window.__rcvOff=j.receiving||[];store.set("pk_office",pin)}
  catch(e){$("offList").innerHTML="";$("offPinBox").hidden=false;toast(e.message==="Wrong PIN"?"Wrong office PIN":"Could not load: "+e.message);try{localStorage.removeItem("pk_office")}catch(x){};return}
+ renderRcvOffice(window.__rcvOff||[]);
  const flagged=rows.filter(r=>r.flags.length),done=rows.filter(r=>r.status==="DONE").length,s=$("offSummary");
  s.hidden=false;s.className="state "+(flagged.length?"bad":"ok");s.textContent=rows.length+" invoices · "+done+" done · "+flagged.length+" need attention";
  const box=$("offList");box.innerHTML="";
@@ -643,11 +704,11 @@ async function startScan(p){
  pick=p;
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false})}
  catch(e){$("fileCam").click();return} // no live camera: fall back to the phone's camera app
- $("camTarget").textContent="Batch "+pick.target+" · exp "+expTxt(pick.exp);
+ $("camTarget").textContent=pick.camLabel||("Batch "+pick.target+" · exp "+expTxt(pick.exp));
  $("cam").hidden=false;document.body.style.overflow="hidden";vid.srcObject=stream;try{await vid.play()}catch(e){}
  greens=0;tickN=0;guide.className="guide";tick();
 };
-$("fileCam").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)checkPhoto(f,null)};
+$("fileCam").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)(pick.onPhoto?pick.onPhoto(f,null):checkPhoto(f,null))};
 function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;clearTimeout(loopT);$("cam").hidden=true;document.body.style.overflow=""}
 $("camCancel").onclick=stopCam;$("camSnap").onclick=()=>{if(stream)capture()};
 // the guide box on screen, in video pixels (the video fills the screen with object-fit:cover)
@@ -667,7 +728,7 @@ async function tick(){
  const [gx,gy,gw,gh]=guideRect(),s=Math.min(1,480/gw),c=document.createElement("canvas");c.width=Math.max(8,Math.round(gw*s));c.height=Math.max(8,Math.round(gh*s));
  const g=c.getContext("2d",{willReadFrequently:true});g.filter="grayscale(1)";g.drawImage(vid,gx,gy,gw,gh,0,0,c.width,c.height);const st=frameStats(c);
  let codeHit=false;
- if(++tickN%3===0&&window.ZXingWASM){try{const fc=document.createElement("canvas");fc.width=Math.round(gw);fc.height=Math.round(gh);fc.getContext("2d").drawImage(vid,gx,gy,gw,gh,0,0,fc.width,fc.height);const t=await scanBarcodes(fc);codeHit=!!t&&findBatch(t,pick.target).r==="ok"}catch(e){}}
+ if(++tickN%3===0&&window.ZXingWASM){try{const fc=document.createElement("canvas");fc.width=Math.round(gw);fc.height=Math.round(gh);fc.getContext("2d").drawImage(vid,gx,gy,gw,gh,0,0,fc.width,fc.height);const t=await scanBarcodes(fc);codeHit=!!t&&(pick.hit?pick.hit(t):findBatch(t,pick.target).r==="ok")}catch(e){}}
  let level="bad",hint;
  if(st.lum<45)hint="More light, please";else if(st.glare>0.08)hint="Glare — tilt the box a little";else if(st.edge<0.035)hint="Move closer — fit the batch inside the box";
  else if(st.sharp<70)hint="Hold steady — the label is blurred";else if(st.sharp<150){level="mid";hint="Almost — hold steady"}else{level="ok";hint="Hold still…"}
@@ -679,10 +740,181 @@ async function tick(){
 }
 async function capture(){
  const vw=vid.videoWidth,vh=vid.videoHeight,region=guideRect(),c=document.createElement("canvas");c.width=vw;c.height=vh;c.getContext("2d").drawImage(vid,0,0,vw,vh);
- stopCam();const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.95));await checkPhoto(blob,region);
+ stopCam();const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.95));await (pick.onPhoto?pick.onPhoto(blob,region):checkPhoto(blob,region));
+}
+
+// ================= receiving (blind count) =================
+// The storekeeper sees product, pack and section only. He scans the label (the app finds which packing-list
+// batch it is), types what he counted, and the server says MATCH or "count again" — never the expected quantity
+// and never whether he is over or under. After 3 wrong counts the line waits for the supervisor.
+let shipments=[],curShip=null,curProd=null,curSec="All",rcvSel=null; // rcvSel = {line, batch, expiry, readFrom, expOk}
+const RCV_TXT={OPEN:"Not counted",IN_PROGRESS:"In progress",RECOUNT:"Count again",LOCKED:"Call supervisor",APPROVED:"Approved",DONE:"Counted ✓",WAITING_APPROVAL:"Needs supervisor"};
+function setMode(m){store.set("pk_mode",m);m==="rcv"?loadShipments():loadInvoices()}
+$("modeRcv").onclick=()=>setMode("rcv");$("modePick2").onclick=()=>setMode("pick");
+$("modePick").onclick=()=>{};$("modeRcv2").onclick=()=>{};
+$("rcvSetup").onclick=openSetup;$("rcvRefresh").onclick=()=>loadShipments();
+$("rcvOffice").onclick=()=>$("btnOffice").onclick();
+
+async function loadShipments(keep){
+ show(keep||"scrRcvList");
+ if(!keep)$("shipList").innerHTML='<div class="muted">Loading shipments…</div>';
+ try{shipments=(await api("rcvShipments")).shipments}catch(e){$("shipList").innerHTML="";const d=document.createElement("div");d.className="state bad";d.textContent="Could not load shipments: "+e.message;$("shipList").appendChild(d);return}
+ afterShipments(keep);
+}
+function afterShipments(keep){
+ renderShipList();
+ if(curShip){curShip=shipments.find(s=>s.shipment===curShip.shipment)||null;if(curShip&&keep==="scrRcvShip")renderShip()}
+ if(curShip&&curProd){curProd=curShip.products.find(p=>p.code===curProd.code&&p.product===curProd.product)||curProd}
+}
+function renderShipList(){
+ const box=$("shipList");box.innerHTML="";
+ if(!shipments.length){box.innerHTML='<div class="card"><span class="big">No shipments to receive</span><span class="muted">A shipment appears here once the office loads its packing list.</span></div>';return}
+ shipments.forEach(S=>{
+  const b=document.createElement("button");b.className="card";b.type="button";
+  b.innerHTML='<div class="row"><span class="big"></span><span class="chip"></span></div><div class="muted"></div><div class="bar"><i></i></div>';
+  b.querySelector(".big").textContent=S.supplier;const c=b.querySelector(".chip");c.classList.add(S.status);c.textContent=S.status==="DONE"?"Received ✓":RCV_TXT[S.status]||S.status;
+  b.querySelector(".muted").textContent=S.shipment+" · arrival "+S.arrival+" · "+S.products.length+" products · "+S.done+" of "+S.lines+" counted";
+  b.querySelector("i").style.width=Math.round(100*S.done/Math.max(1,S.lines))+"%";
+  b.onclick=()=>{curShip=S;curSec="All";$("rcvSearch").value="";renderShip();show("scrRcvShip")};box.appendChild(b);
+ });
+}
+
+// ---- one shipment: products by section (medicines kept apart from equipment, spare parts, feed) ----
+$("shipBack").onclick=()=>{curShip=null;loadShipments()};
+$("rcvSearch").oninput=()=>renderShip();
+function renderShip(){
+ const S=curShip;$("shipTitle").textContent=S.shipment;$("shipSupplier").textContent=S.supplier;
+ const c=$("shipChip");c.className="chip "+S.status;c.textContent=S.status==="DONE"?"Received ✓":RCV_TXT[S.status]||S.status;
+ $("shipMeta").textContent="Arrival "+S.arrival+" · "+S.done+" of "+S.lines+" counted"+(S.locked?" · "+S.locked+" waiting for supervisor":"");
+ $("shipBar").style.width=Math.round(100*S.done/Math.max(1,S.lines))+"%";
+ const secs=["All"].concat([...new Set(S.products.map(p=>p.section))]),tabs=$("secTabs");tabs.innerHTML="";
+ secs.forEach(sc=>{const b=document.createElement("button");b.type="button";const n=sc==="All"?S.products.length:S.products.filter(p=>p.section===sc).length;
+  b.textContent=sc+" ("+n+")";b.setAttribute("aria-pressed",String(sc===curSec));b.onclick=()=>{curSec=sc;renderShip()};tabs.appendChild(b)});
+ const q=$("rcvSearch").value.trim().toUpperCase(),box=$("prodList");box.innerHTML="";
+ const shown=S.products.filter(p=>(curSec==="All"||p.section===curSec)&&(!q||(p.product+" "+p.code).toUpperCase().includes(q)));
+ let lastSec=null;
+ shown.sort((a,b)=>secs.indexOf(a.section)-secs.indexOf(b.section)||(a.status==="DONE")-(b.status==="DONE")).forEach(p=>{
+  if(curSec==="All"&&p.section!==lastSec){lastSec=p.section;const h=document.createElement("div");h.className="muted";h.style.cssText="font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-top:6px";h.textContent=p.section;box.appendChild(h)}
+  const b=document.createElement("button");b.className="card";b.type="button";
+  b.innerHTML='<div class="row"><span class="big"></span><span class="chip"></span></div><div class="muted"></div>';
+  b.querySelector(".big").textContent=p.product;const ch=b.querySelector(".chip");ch.classList.add(p.status);ch.textContent=RCV_TXT[p.status];
+  const nb=p.lines.filter(l=>l.batch).length,dn=p.lines.filter(l=>l.status==="DONE"||l.status==="APPROVED").length;
+  b.querySelector(".muted").textContent=p.code+(p.pack?" · "+p.pack:"")+(nb>1?" · "+dn+" of "+nb+" batches counted":"");
+  b.onclick=()=>openProduct(p);box.appendChild(b);
+ });
+ if(!shown.length){const d=document.createElement("div");d.className="muted";d.textContent="Nothing here.";box.appendChild(d)}
+}
+
+// ---- one product ----
+$("itemBack").onclick=()=>{renderShip();show("scrRcvShip")};
+function prodBatches(p){return p.lines.filter(l=>l.batch).map(l=>l.batch)}
+function openProduct(p){
+ curProd=p;rcvSel=null;KNOWN=prodBatches(p);
+ $("itemTitle").textContent=p.product;$("itemProduct").textContent=p.product;$("itemCode").textContent=p.code;$("itemPack").textContent=p.pack||"—";$("itemSection").textContent=p.section;
+ ["rcvImg","rcvRaw","batchState","rcvNotOnList","countState","rcvNext"].forEach(id=>$(id).hidden=true);$("rcvSt").textContent="";$("rcvTyped").value="";
+ itemProgress();
+ const noBatch=!KNOWN.length;$("batchBox").hidden=noBatch;
+ if(noBatch){const l=p.lines[0];selectLine(l,"no batch on this item")}else{$("countBox").hidden=true}
+ show("scrRcvItem");
+}
+function itemProgress(){const p=curProd,dn=p.lines.filter(l=>l.status==="DONE"||l.status==="APPROVED").length;
+ $("itemProgress").textContent=KNOWN.length>1?dn+" of "+KNOWN.length+" batches":dn?"Yes ✓":"Not yet"}
+function batchMsg(cls,t){const s=$("batchState");s.hidden=false;s.className="state "+cls;s.textContent=t}
+// a packing-list line was identified (scan or typed): open the count for it
+function selectLine(l,readFrom,expOk){
+ $("rcvNotOnList").hidden=true;
+ if(l.status==="DONE"||l.status==="APPROVED"){if(l.batch)batchMsg("ok","Batch "+l.batch+" is already counted ✓ — scan the next batch");else{showCountState("ok","This item is already counted ✓");$("countBox").hidden=true;nextBtn()}return}
+ if(l.status==="LOCKED"){if(l.batch)batchMsg("bad","Batch "+l.batch+": counted wrong 3 times — call the supervisor");else showCountState("bad","Counted wrong 3 times — call the supervisor");$("countBox").hidden=true;return}
+ rcvSel={line:l.line,batch:l.batch,expiry:l.expiry,readFrom:readFrom||"",expOk:!!expOk};
+ if(l.batch)batchMsg("ok","✓ Batch "+l.batch+" · exp "+expTxt(l.expiry)+(expOk?" ✓":""));
+ openCount(l.batch?"2 · Count batch "+l.batch:"Count",l.tries);
+}
+// a batch that is not on the packing list: it can still be counted; the supervisor checks it
+function offerNotOnList(batch){
+ const b=$("rcvNotOnList");b.hidden=false;b.textContent="Count batch "+batch+" anyway (supervisor will check)";
+ b.onclick=()=>{rcvSel={line:0,batch,expiry:"",readFrom:"typed — not on packing list",expOk:false};b.hidden=true;openCount("2 · Count batch "+batch+" (not on the packing list)",0)};
+}
+function openCount(head,tries){
+ const p=curProd,box=$("countInputs");$("countHead").textContent=head;box.innerHTML="";$("countState").hidden=true;$("rcvNext").hidden=true;
+ const small=p.stockUnit||p.levels[p.levels.length-1].name;
+ p.levels.forEach(lv=>{const lab=document.createElement("label");lab.textContent=lv.name;
+  const fx=document.createElement("span");fx.className="muted";fx.textContent=lv.factor>1?"1 = "+lv.factor+" "+small:" ";lab.appendChild(fx);
+  const inp=document.createElement("input");inp.type="number";inp.min="0";inp.inputMode="numeric";inp.placeholder="0";inp.oninput=countChanged;lab.appendChild(inp);box.appendChild(lab)});
+ $("countBox").hidden=false;countChanged();
+ if(tries)showCountState("warn","Count again — "+(3-tries)+" "+(3-tries===1?"try":"tries")+" left before the supervisor is called");
+ $("countBox").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function countInputs(){return [...$("countInputs").querySelectorAll("input")]}
+function countQty(){const p=curProd;return countInputs().reduce((s,inp,i)=>s+(Number(inp.value)||0)*p.levels[i].factor,0)}
+function countAs(){const p=curProd;return countInputs().map((inp,i)=>(Number(inp.value)||0)+" "+p.levels[i].name).filter(x=>!x.startsWith("0 ")).join(" ")}
+function countChanged(){const filled=countInputs().some(i=>i.value!=="");const p=curProd,small=p.stockUnit||p.levels[p.levels.length-1].name;
+ $("countTotal").textContent=filled&&p.levels.length>1?"Your count = "+countQty()+" "+small:"";$("rcvSubmit").disabled=!filled||!rcvSel}
+function showCountState(cls,t){const s=$("countState");s.hidden=false;s.className="state "+cls;s.textContent=t}
+function nextBtn(){const S=curShip,i=S.products.indexOf(S.products.find(x=>x.code===curProd.code&&x.product===curProd.product));
+ const nxt=S.products.slice(i+1).concat(S.products.slice(0,i)).find(x=>x.status!=="DONE"&&(curSec==="All"||x.section===curSec));
+ const b=$("rcvNext");b.hidden=!nxt;if(nxt){b.textContent="Next: "+nxt.product+" ›";b.onclick=()=>openProduct(nxt)}}
+
+$("rcvSubmit").onclick=async()=>{
+ const btn=$("rcvSubmit");if(!rcvSel)return;btn.disabled=true;btn.textContent="Checking…";
+ const body={shipment:curShip.shipment,code:curProd.code,product:curProd.product,line:rcvSel.line,batch:rcvSel.batch,qty:countQty(),as:countAs(),
+  readFrom:rcvSel.readFrom,expiry:rcvSel.expOk?"read OK":"not read",storekeeper:cfg.picker};
+ let r;try{r=await api("rcvCount",body)}catch(e){btn.textContent="Submit count";btn.disabled=false;toast("Not sent — no connection. Try again.");return}
+ btn.textContent="Submit count";shipments=r.shipments||shipments;afterShipments();
+ const res=r.saved.result;countInputs().forEach(i=>i.value="");countChanged();
+ if(res==="MATCH"){showCountState("ok","Count correct ✓");$("countBox").hidden=true;rcvSel=null;
+  itemProgress();const left=curProd.lines.filter(l=>l.batch&&l.status!=="DONE"&&l.status!=="APPROVED").length;
+  if(left){batchMsg("warn","Scan the next batch of this product")}else nextBtn()}
+ else if(res==="WRONG_COUNT"){showCountState("bad","Count not accepted — count again ("+r.saved.left+" "+(r.saved.left===1?"try":"tries")+" left)")}
+ else if(res==="LOCKED"){showCountState("bad","Not accepted 3 times — stop and call the supervisor");$("countBox").hidden=true;rcvSel=null;nextBtn()}
+ else if(res==="BATCH_NOT_ON_LIST"){showCountState("warn","Recorded — this batch is not on the packing list, the supervisor will check it");$("countBox").hidden=true;rcvSel=null;nextBtn()}
+ else if(res==="ALREADY_DONE"){showCountState("ok","Already counted ✓");$("countBox").hidden=true;rcvSel=null}
+};
+
+// ---- identify the batch from the label ----
+$("rcvTypedOk").onclick=()=>{
+ const t=$("rcvTyped").value.trim();if(t.length<3)return;
+ const l=curProd.lines.find(x=>x.batch&&norm(x.batch)===norm(t));
+ if(l){selectLine(l,"typed",false);return}
+ $("countBox").hidden=true;rcvSel=null;batchMsg("bad","Batch "+t.toUpperCase()+" is not on the packing list for this product — check the box again");offerNotOnList(t.toUpperCase());
+};
+$("rcvScan").onclick=()=>{
+ const p=curProd,first=p.lines.find(l=>l.batch);
+ // the reader is told the first batch; any other batch of this product (KNOWN) is reported as "other"
+ startScan({target:first.batch,exp:first.expiry,el:{st:$("rcvSt")},camLabel:p.product,
+  hit:t=>KNOWN.some(b=>findBatch(t,b).r==="ok"),onPhoto:rcvPhoto});
+};
+async function rcvPhoto(blob,region){
+ const img=$("rcvImg");img.src=URL.createObjectURL(blob);img.hidden=false;await new Promise(r=>{if(img.complete&&img.naturalWidth)r();else{img.onload=r;img.onerror=r}});
+ $("countBox").hidden=true;rcvSel=null;$("rcvNotOnList").hidden=true;
+ const res=await verify(img,region);$("rcvSt").textContent="";
+ $("rcvRaw").hidden=false;$("rcvRaw").querySelector("pre").textContent=res.raw;
+ let got=null;
+ if(res.b.r==="ok")got=pick.target;else if(res.b.r==="other")got=KNOWN.find(k=>norm(k)===norm(res.b.got))||res.b.got;
+ if(got){const l=curProd.lines.find(x=>x.batch===got);const ex=l&&findExp(res.raw,expArr(l.expiry))==="ok";
+  if(l){selectLine(l,res.src.replace(/✗/g,"✓"),ex);return}}
+ // try every batch of this product on the text read (the reader was aimed at the first one)
+ const hit=curProd.lines.find(l=>l.batch&&findBatch(res.raw,l.batch).r==="ok");
+ if(hit){selectLine(hit,res.src,findExp(res.raw,expArr(hit.expiry))==="ok");return}
+ if(res.b.r==="near")batchMsg("warn","Read “"+res.b.got+"” — not sure. Scan again closer, or type the batch");
+ else batchMsg("bad","Batch not found on the label — scan again closer, or type the batch");
+}
+
+// ---- office view: receiving ----
+function renderRcvOffice(list){
+ const box=$("offRcv");box.innerHTML="";if(!list.length)return;
+ const h=document.createElement("div");h.className="big";h.textContent="Receiving";box.appendChild(h);
+ list.forEach(O=>{
+  const c=document.createElement("div");c.className="card";
+  c.innerHTML='<div class="row"><span class="big"></span><span class="chip"></span></div><div class="muted"></div><ul class="fl" style="margin:0;padding-left:18px;color:var(--bad);font-weight:500"></ul><details><summary>Lines: expected vs counted</summary><pre></pre></details>';
+  c.querySelector(".big").textContent=O.supplier+" · "+O.shipment;const ch=c.querySelector(".chip");const st=O.done===O.rows.length?"DONE":O.flags.length?"WAITING_APPROVAL":"IN_PROGRESS";ch.classList.add(st);ch.textContent=st==="DONE"?"Received ✓":O.done+"/"+O.rows.length;
+  c.querySelector(".muted").textContent="Arrival "+O.arrival+" · "+O.done+" of "+O.rows.length+" lines counted";
+  const ul=c.querySelector(".fl");O.flags.forEach(f=>{const li=document.createElement("li");li.textContent=f;ul.appendChild(li)});
+  c.querySelector("pre").textContent=O.rows.map(r=>r.section+" | "+r.code+" "+r.product+(r.batch?" "+r.batch:"")+" | expected "+r.expected+" | counts "+(r.counts.join(", ")||"—")+" | "+r.status+(r.by?" | "+r.by:"")).join("\n");
+  box.appendChild(c);
+ });
 }
 
 // ---- start ----
-if(cfg.api&&cfg.pin&&cfg.picker)loadInvoices();else openSetup();
+if(cfg.api&&cfg.pin&&cfg.picker){store.get("pk_mode")==="rcv"?loadShipments():loadInvoices()}else openSetup();
 </script>
 </body></html>
