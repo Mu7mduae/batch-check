@@ -925,8 +925,35 @@ function renderRcvOffice(list){
   c.querySelector(".muted").textContent="Arrival "+O.arrival+" · "+O.done+" of "+O.rows.length+" lines counted";
   const ul=c.querySelector(".fl");O.flags.forEach(f=>{const li=document.createElement("li");li.textContent=f;ul.appendChild(li)});
   c.querySelector("pre").textContent=O.rows.map(r=>r.section+" | "+r.code+" "+r.product+(r.batch?" "+r.batch:"")+" | expected "+r.expected+" | counts "+(r.counts.join(", ")||"—")+" | "+r.status+(r.by?" | "+r.by:"")).join("\n");
+  // locked lines: every attempt as typed, then reset for new tries
+  O.rows.filter(r=>r.status==="LOCKED").forEach(r=>c.appendChild(rcvResetCard(O,r)));
   box.appendChild(c);
  });
+}
+function rcvResetCard(O,r){
+ const d=document.createElement("div");d.className="card";d.style.borderColor="var(--bad)";
+ d.innerHTML='<span class="big"></span><span class="muted"></span><ol style="margin:4px 0;padding-left:20px"></ol>'+
+  '<label>Supervisor name</label><input class="rsBy" type="text" autocomplete="off">'+
+  '<label>Reason for reset</label><input class="rsWhy" type="text" autocomplete="off" placeholder="e.g. typed wrong unit, recount with supervisor">'+
+  '<button class="btn rsGo" type="button">Reset — give '+3+' new tries</button>';
+ d.querySelector(".big").textContent="🔒 "+r.code+" "+r.product+(r.batch?" · "+r.batch:"");
+ d.querySelector(".muted").textContent="Expected "+r.expected+" (smallest unit) · locked after 3 wrong counts"+(r.resets?" · reset "+r.resets+"× before":"");
+ const ol=d.querySelector("ol");
+ (r.history||[]).forEach(h=>{const li=document.createElement("li");
+  li.textContent=h.reset?"RESET by "+h.by+" ("+h.time+"): "+h.note
+   :h.time+" · "+h.by+" typed "+(h.as||"?")+" = "+h.qty+" → "+(h.result==="MATCH"?"match":"wrong ("+(h.diff>0?"+":"")+h.diff+")");
+  if(h.reset)li.style.color="var(--muted)";ol.appendChild(li)});
+ const by=d.querySelector(".rsBy");by.value=store.get("pk_supervisor")||"";
+ d.querySelector(".rsGo").onclick=async e=>{
+  const name=by.value.trim(),why=d.querySelector(".rsWhy").value.trim();
+  if(!name||!why){toast("Write the supervisor name and the reason");return}
+  if(!confirm("Reset "+r.product+" ("+O.shipment+")? The storekeeper counts again with 3 new tries. The old counts stay in the log."))return;
+  e.target.disabled=true;e.target.textContent="Resetting…";
+  try{const j=await api("rcvReset",{shipment:O.shipment,line:r.line,by:name,reason:why},store.get("pk_office"));
+   store.set("pk_supervisor",name);toast("Reset ✓ — the storekeeper can count again");renderRcvOffice(j.receiving||[])}
+  catch(x){e.target.disabled=false;e.target.textContent="Reset — give 3 new tries";toast("Not reset: "+x.message)}
+ };
+ return d;
 }
 
 // ---- start ----
